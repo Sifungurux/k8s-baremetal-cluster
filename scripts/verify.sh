@@ -67,7 +67,7 @@ fi
 # unreachable and not-ready are transient health. Blaming the untaint for a
 # starved node sends you to the wrong file.
 cp_tainted=$(echo "$nodes_json" | jq '[.items[] | select((.spec.taints // [])
-    | map(select(.key=="node-role.kubernetes.io/control-plane")) | length > 0)] | length')
+    | map(select(.key=="node-role.kubernetes.io/control-plane" and .effect=="NoSchedule")) | length > 0)] | length')
 unhealthy=$(echo "$nodes_json" | jq -r '[.items[] | select((.spec.taints // [])
     | map(select(.effect=="NoSchedule" and (.key | startswith("node.kubernetes.io/") or startswith("node.cilium.io/"))))
     | length > 0) | .metadata.name] | join(", ")')
