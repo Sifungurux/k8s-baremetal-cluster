@@ -70,8 +70,9 @@ longhorn_lv_size: "150G"           # control-plane sizing (~256 GB disks): the V
                                    # Workers override this in group_vars/workers.yml.
 longhorn_mount: "/var/lib/longhorn"
 
-# v1 posture: control planes carry workloads because Longhorn needs 3 schedulable nodes.
-# Flip to false once a 6th node exists.
+# true: control planes can carry workloads, but pods prefer the workers (soft taint).
+# false: kubeadm's hard taint stays. Longhorn then needs 3 workers for its replicas.
+# Changing true to false does not put the hard taint back on a running cluster.
 untaint_control_planes: true
 
 # Installer image — installer/build-iso.sh, docs/installer.md

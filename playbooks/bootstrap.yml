@@ -44,6 +44,9 @@
 # Longhorn wants three schedulable nodes and this rack has six, so the control
 # planes carry workloads. This must happen before Longhorn, or replica
 # placement has too few candidates.
+#
+# The hard taint is swapped for a soft one: pods go to the workers while there
+# is room, but the control planes stay schedulable for Longhorn and overflow.
 - name: Untaint the control planes so they can carry workloads
   hosts: control_plane
   gather_facts: false
@@ -52,7 +55,7 @@
       ansible.builtin.command:
         cmd: >-
           kubectl --kubeconfig /etc/kubernetes/admin.conf taint nodes
-          --all node-role.kubernetes.io/control-plane-
+          --all node-role.kubernetes.io/control-plane:NoSchedule-
       register: untaint
       # Removing a taint that is already gone exits non-zero with "not found",
       # which is exactly what a second run should do.
@@ -62,6 +65,23 @@
         - "'not found' not in untaint.stderr"
       # One call clears the taint from every node, so it runs on the first
       # control plane only — the same idiom the control_plane role uses.
+      when:
+        - inventory_hostname == groups['control_plane'][0]
+        - untaint_control_planes | bool
+
+    - name: Prefer the workers for ordinary pods
+      ansible.builtin.command:
+        cmd: >-
+          kubectl --kubeconfig /etc/kubernetes/admin.conf taint nodes
+          {{ item }} node-role.kubernetes.io/control-plane:PreferNoSchedule
+      loop: "{{ groups['control_plane'] }}"
+      register: soft_taint
+      # Without --overwrite, a node that already has the taint exits non-zero
+      # with "already has", which is what a second run should do.
+      changed_when: "'tainted' in soft_taint.stdout"
+      failed_when:
+        - soft_taint.rc != 0
+        - "'already has' not in soft_taint.stderr"
       when:
         - inventory_hostname == groups['control_plane'][0]
         - untaint_control_planes | bool
